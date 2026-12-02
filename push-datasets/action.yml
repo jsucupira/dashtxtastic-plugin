@@ -1,0 +1,33 @@
+name: Push Dashtxtastic datasets
+description: Push JSON dataset files to a Dashtxtastic data_dashboard project. Each file name (without .json) is the dataset name.
+author: Wonderdev, LLC
+branding:
+  icon: database
+  color: orange
+
+inputs:
+  api-key:
+    description: Dashtxtastic Developer API key. Store it as a repository secret, never inline.
+    required: true
+  project-id:
+    description: Target Dashtxtastic project GUID. The project should already use the data_dashboard render mode.
+    required: true
+  datasets-dir:
+    description: Directory of *.json files relative to the repository root. Each file name (without .json) becomes the dataset name.
+    required: true
+  base-url:
+    description: Dashtxtastic base URL.
+    required: false
+    default: https://dashtxtastic.com
+
+runs:
+  using: composite
+  steps:
+    - id: push
+      shell: bash
+      env:
+        DTX_API_KEY: ${{ inputs.api-key }}
+        DTX_PROJECT_ID: ${{ inputs.project-id }}
+        DTX_DATASETS_DIR: ${{ inputs.datasets-dir }}
+        DTX_BASE_URL: ${{ inputs.base-url }}
+      run: "${GITHUB_ACTION_PATH}/push.sh"
