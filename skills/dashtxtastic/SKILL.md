@@ -1,6 +1,6 @@
 ---
 name: dashtxtastic
-description: "Publish markdown as a branded, shareable one-page dashboard via the Dashtxtastic API (https://dashtxtastic.com). Two paths: (1) pick a render mode (prose, tile or list dashboard, before/after infographic, stages roadmap, or project hub), author markdown to that mode's spec, upload it, and return the share link; (2) host a finished .html page as an html project behind the same kind of share link. Use when the user asks for a status page, project overview, roadmap, before/after comparison, status hub, or any shareable page built from markdown, or wants to share an existing HTML page with people who have no account."
+description: "Publish markdown as a branded, shareable one-page dashboard via the Dashtxtastic API (https://dashtxtastic.com). Three paths: (1) pick a render mode (prose, tile or list dashboard, before/after infographic, stages roadmap, project hub, or data dashboard), author markdown to that mode's spec, upload it, and return the share link; (2) host a finished .html page as an html project behind the same kind of share link; (3) build a data dashboard whose numbers come from named JSON datasets you PUT on a schedule. Use when the user asks for a status page, project overview, roadmap, before/after comparison, status hub, live data board, or any shareable page built from markdown, or wants to share an existing HTML page with people who have no account."
 ---
 
 # Dashtxtastic
@@ -13,6 +13,7 @@ Publish a one-page dashboard by driving the Dashtxtastic Developer API. You auth
 - "Publish our roadmap / NEXT.md / status doc so the client can see it"
 - "Before and after comparison of X"
 - "Project hub / status hub across these tracks"
+- "Live data board / CTO board / triage board fed from Jira or Toggl"
 - "Share this HTML page with someone outside the team"
 
 ## When not to activate
@@ -92,6 +93,7 @@ Read `data.modes[].authoringPrompt` for the mode you intend to use, top to botto
 | Current state vs future state, migration | `infographic_before_after` |
 | Multi-phase roadmap with work items and metrics | `infographic_stages` |
 | Hub of tracks or workstreams with owners and status | `project_hub` |
+| Live board: tabs, count tiles, tables fed by JSON datasets | `data_dashboard` |
 
 There is no process-flow diagram mode. For a flow or parallel-paths request, re-shape the content into `project_hub` tracks and confirm that with the user.
 
@@ -168,6 +170,25 @@ If there is no share link, give the owner URL, which only works while the user i
 - Any other file: `https://dashtxtastic.com/p/<id>/<name>.html` (note `/p/` and `.html`, not the `.md` upload path).
 
 Do not open URLs in a browser unless the user asks.
+
+## Building a data dashboard
+
+Use this when the page is a live board: tabs, count tiles, and tables whose numbers come from named datasets, not from JSON pasted into the markdown.
+
+1. Create or reuse a project and set the main file's render mode to `data_dashboard` (`?renderMode=data_dashboard` on the file PUT, or `set` it after reading the live `authoringPrompt`).
+2. Author the layout markdown from `GET /api/v1/render-modes` (`authoringPrompt` for `data_dashboard`). Put it with the existing file PUT. Do not maintain a second copy of that grammar in this skill; the live prompt is the source of truth.
+3. Write a producer the user runs in their own CI or shell. The producer gathers source data and `PUT`s each dataset. Credentials for Jira, Slack, Toggl, and the rest stay in that repository's secrets, never in Dashtxtastic.
+4. Add a workflow that runs on a schedule and pushes datasets. See [`examples/refresh-datasets.yml`](../../examples/refresh-datasets.yml) and the sibling [`push-datasets`](../../push-datasets) action. This is the Claude Code / CI path. The in-app agent does not dispatch it; MCP connections inside Dashtxtastic keep a board current from the product UI.
+
+```bash
+curl -sS --variable %DTX_API_KEY --variable %DTX_BASE_URL=https://dashtxtastic.com \
+  --expand-header "Authorization: Bearer {{DTX_API_KEY}}" \
+  -X PUT -H "Content-Type: application/json" \
+  --data-binary @board/data/triage.json \
+  --expand-url "{{DTX_BASE_URL}}/api/v1/projects/<id>/datasets/triage"
+```
+
+Dataset names match `^[a-z][a-z0-9-]{0,62}$`. A successful PUT re-renders published `data_dashboard` pages and does not spend AI credits. When the response includes `"warnings": ["people_data"]`, tell the user and nudge them to set an access code on the share link.
 
 ## Hosting a finished HTML page
 

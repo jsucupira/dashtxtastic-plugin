@@ -1,0 +1,47 @@
+# Copy to .github/workflows/refresh-datasets.yml in your repository.
+# Add a repository secret named DASHTXTASTIC_API_KEY (mint one at
+# https://dashtxtastic.com/settings/developer).
+#
+# This sample writes a fixed {rows, meta} file, then pushes every *.json under
+# board/data/ to a data_dashboard project. Replace the stub producer with a
+# script that gathers Jira, Toggl, or other source data in your own environment.
+# Credentials for those sources stay in this repository's secrets. The in-app
+# agent does not dispatch this workflow; MCP connections inside Dashtxtastic
+# are the path that keeps a board current from the product UI.
+name: Refresh data dashboard datasets
+
+on:
+  schedule:
+    - cron: "0 11 * * 1-5" # Weekdays 5:00 AM CT (11:00 UTC)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Write stub producer output
+        run: |
+          mkdir -p board/data
+          cat > board/data/triage.json <<'EOF'
+          {
+            "rows": [
+              { "status": "On track", "age": 1, "title": "Sample row from CI" }
+            ],
+            "meta": [
+              { "label": "Source", "value": "stub producer" }
+            ],
+            "schedule": "Weekdays 5:00 AM CT",
+            "staleAfterHours": 26
+          }
+          EOF
+
+      - uses: jsucupira/dashtxtastic-plugin/push-datasets@main
+        with:
+          api-key: ${{ secrets.DASHTXTASTIC_API_KEY }}
+          project-id: ${{ vars.DASHTXTASTIC_PROJECT_ID }}
+          datasets-dir: board/data

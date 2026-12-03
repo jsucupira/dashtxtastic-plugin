@@ -4,10 +4,11 @@ Your AI agent writes the status doc. This repo turns it into a branded dashboard
 
 See a live example: [the Dashtxtastic roadmap](https://dashtxtastic.com/s/dashtxtastic-roadmap-th5t), published from a markdown file with this Action.
 
-Two ways to publish:
+Three ways to publish:
 
 - **Claude Code plugin.** Ask Claude to "publish our roadmap as a dashboard." It picks a render mode, writes the markdown to that mode's spec, uploads it, and hands back the share link.
 - **GitHub Action.** Publish a markdown file on every push. The share URL stays the same across runs.
+- **Data dashboard datasets.** Author a `data_dashboard` layout once, then push named JSON datasets on a schedule with [`push-datasets`](push-datasets) (see [`examples/refresh-datasets.yml`](examples/refresh-datasets.yml)).
 
 ## Before you start
 
@@ -79,8 +80,23 @@ Each run renews the existing link rather than minting a new one, so the URL you 
 | Current state vs future state | `infographic_before_after` |
 | Phased roadmap with metrics | `infographic_stages` |
 | Tracks with owners and status | `project_hub` |
+| Live board fed by JSON datasets | `data_dashboard` |
 
 Each mode expects a specific markdown structure. The plugin reads the live spec from the API before writing; for the Action, see the [docs](https://dashtxtastic.com/docs).
+
+### Refresh datasets on a schedule
+
+Copy [`examples/refresh-datasets.yml`](examples/refresh-datasets.yml) into `.github/workflows/`, set repository secret `DASHTXTASTIC_API_KEY` and variable `DASHTXTASTIC_PROJECT_ID`, and replace the stub producer with a script that writes `{rows, meta}` JSON files. Each `*.json` file name is the dataset name.
+
+```yaml
+- uses: jsucupira/dashtxtastic-plugin/push-datasets@main
+  with:
+    api-key: ${{ secrets.DASHTXTASTIC_API_KEY }}
+    project-id: ${{ vars.DASHTXTASTIC_PROJECT_ID }}
+    datasets-dir: board/data
+```
+
+Source credentials stay in your repository secrets. Keeping a board current from inside the Dashtxtastic UI uses MCP connections there, not this workflow.
 
 ## Development
 
