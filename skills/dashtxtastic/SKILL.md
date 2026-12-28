@@ -1,6 +1,6 @@
 ---
 name: dashtxtastic
-description: "Publish markdown as a branded, shareable one-page dashboard via the Dashtxtastic API (https://dashtxtastic.com). Three paths: (1) pick a render mode (prose, tile or list dashboard, before/after infographic, stages roadmap, project hub, or data dashboard), author markdown to that mode's spec, upload it, and return the share link; (2) host a finished .html page as an html project behind the same kind of share link; (3) build a data dashboard whose numbers come from named JSON datasets you PUT on a schedule. Use when the user asks for a status page, project overview, roadmap, before/after comparison, status hub, live data board, or any shareable page built from markdown, or wants to share an existing HTML page with people who have no account."
+description: "Publish markdown as a branded, shareable one-page dashboard via the Dashtxtastic API (https://dashtxtastic.com). Four paths: (1) pick a render mode (prose, tile or list dashboard, before/after infographic, stages roadmap, project hub, or data dashboard), author markdown to that mode's spec, upload it, and return the share link; (2) host a finished .html page as an html project behind the same kind of share link; (3) build a data dashboard whose numbers come from named JSON datasets you PUT on a schedule; (4) build a roadmap that follows the user's Jira issues. Use when the user asks for a status page, project overview, roadmap, before/after comparison, status hub, live data board, or any shareable page built from markdown, or wants to share an existing HTML page with people who have no account."
 ---
 
 # Dashtxtastic
@@ -15,6 +15,7 @@ Publish a one-page dashboard by driving the Dashtxtastic Developer API. You auth
 - "Project hub / status hub across these tracks"
 - "Live data board / CTO board / triage board fed from Jira or Toggl"
 - "Share this HTML page with someone outside the team"
+- "Build a roadmap from our Jira project, and keep it current"
 
 ## When not to activate
 
@@ -190,6 +191,56 @@ curl -sS --variable %DTX_API_KEY --variable %DTX_BASE_URL=https://dashtxtastic.c
 
 Dataset names match `^[a-z][a-z0-9-]{0,62}$`. A successful PUT re-renders published `data_dashboard` pages and does not spend AI credits. When the response includes `"warnings": ["people_data"]`, tell the user and nudge them to set an access code on the share link.
 
+## Building a roadmap from Jira
+
+Use this when the user wants a roadmap of Jira issues that updates itself every day. For a roadmap written in a markdown file, use `infographic_stages` instead.
+
+Dashtxtastic reads Jira with the sign-in the user connected in the app. Never ask for a Jira token. What these calls return is the user's private Jira data: use it for this task only, and do not write it into the markdown, the registry, or any committed file.
+
+1. List the sites, then the projects or saved filters, and agree with the user on which issues to use.
+
+```bash
+curl -sS --variable %DTX_API_KEY --variable %DTX_BASE_URL=https://dashtxtastic.com \
+  --expand-header "Authorization: Bearer {{DTX_API_KEY}}" \
+  --expand-url "{{DTX_BASE_URL}}/api/v1/jira/sites"
+```
+
+Then `GET /api/v1/jira/sites/<siteId>/projects`, `/filters`, `/projects/<projectId>/epics`, or `/epics/<KEY-1>` for one epic, in the same form.
+
+2. Create or reuse a markdown project, then `PUT` a page of the roadmap kind. The markdown holds only the user's own text.
+
+```bash
+curl -sS --variable %DTX_API_KEY --variable %DTX_BASE_URL=https://dashtxtastic.com \
+  --expand-header "Authorization: Bearer {{DTX_API_KEY}}" \
+  -X PUT -H "Content-Type: text/markdown" --data-binary @roadmap.md \
+  --expand-url "{{DTX_BASE_URL}}/api/v1/projects/<id>/files/roadmap.md?renderMode=roadmap"
+```
+
+3. Put the issues on it. `kind` is `project` (with `projectId`), `filter` (with `filterId`), or `epics` (with `projectId` and `epicKeys`).
+
+```bash
+curl -sS --variable %DTX_API_KEY --variable %DTX_BASE_URL=https://dashtxtastic.com \
+  --expand-header "Authorization: Bearer {{DTX_API_KEY}}" \
+  -X PUT -H "Content-Type: application/json" \
+  -d '{"issues":{"siteId":"<siteId>","kind":"project","projectId":"<projectId>"},"show":["status"]}' \
+  --expand-url "{{DTX_BASE_URL}}/api/v1/projects/<id>/roadmap?path=roadmap.md"
+```
+
+Number, title, epic, and dates always show. `show` adds `status`, `priority`, `progress`, or `tickets`. Everything shown is visible to people who may not have access to it in Jira, so add only what the user asked for, and tell them what others will see.
+
+4. Change it later with these calls, all with `?path=roadmap.md`:
+
+| Call | Body |
+|---|---|
+| `GET /api/v1/projects/<id>/roadmap` | None. Returns the settings and the issues |
+| `PATCH /api/v1/projects/<id>/roadmap` | Any of `show`, `details` (`assignee`, `description`, `comments`), `groupBy` (`epic`, `status`, `priority`) |
+| `PUT /api/v1/projects/<id>/roadmap/dates/<KEY-1>` | `{"start":"2027-03-01","weeks":2}`. `DELETE` goes back to Jira's dates |
+| `POST /api/v1/projects/<id>/roadmap/refresh` | None. Only when the user wants it now; it refreshes daily by itself |
+
+5. Share as in step 6, always with an `accessCode`. Without one, people do not see the Jira part.
+
+Nothing here changes anything in Jira. Issue details (assignee, description, comments) open only on the page, not through the API.
+
 ## Hosting a finished HTML page
 
 Use this when the deliverable already exists as an `.html` file. Nothing is rendered; the file is served as uploaded, plus a `<base>` tag so sibling links resolve.
@@ -219,7 +270,9 @@ Then share exactly as in step 6. Do not edit someone else's HTML before uploadin
 | 401 | Key missing, malformed, or revoked | Ask the user to mint a new key at `/settings/developer` |
 | 402 `project_cap_reached` | Free plan already holds five projects | Quote the message; archive or delete a project, or upgrade at `/pricing` |
 | 409 `project_type_unsupported` | Render-mode or editor operation on an html project | Drop `?renderMode=`; upload `.html` only |
-| 412 | Tried to delete the main or last file | Promote another file with `POST /files/set-main` first |
+| 409 `jira_not_connected` or `jira_needs_reconnect` | Jira is not connected, or its sign-in expired | Ask the user to connect it in the app under Settings, Connections |
+| 412 | Tried to delete the main or last file, used a roadmap call on another kind of page, or sent another `?renderMode=` for a page that shows a Jira roadmap | Promote another file with `POST /files/set-main`, upload the page with `?renderMode=roadmap`, or keep the roadmap's mode and use a new page |
+| 502 | Jira or storage could not be read | Try again later; nothing was changed |
 | 413 | File over 1 MiB | Split the content across files |
 | 422 | Markdown does not match the mode's structure | Re-read the `authoringPrompt` and fix the structure |
 | 429 | Rate limit (60 reads and 30 writes per minute per key) | Wait a minute; do not retry in a tight loop |
