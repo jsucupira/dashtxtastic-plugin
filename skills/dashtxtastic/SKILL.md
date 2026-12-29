@@ -233,13 +233,25 @@ Number, title, epic, and dates always show. `show` adds `status`, `priority`, `p
 | Call | Body |
 |---|---|
 | `GET /api/v1/projects/<id>/roadmap` | None. Returns the settings and the issues |
-| `PATCH /api/v1/projects/<id>/roadmap` | Any of `show`, `details` (`assignee`, `description`, `comments`), `groupBy` (`epic`, `status`, `priority`) |
+| `PATCH /api/v1/projects/<id>/roadmap` | Any of `show`, `details` (`assignee`, `description`, `comments`), `groupBy` (`epic`, `status`, `priority`, `phase`), `phases` (see below) |
 | `PUT /api/v1/projects/<id>/roadmap/dates/<KEY-1>` | `{"start":"2027-03-01","weeks":2}`. `DELETE` goes back to Jira's dates |
 | `POST /api/v1/projects/<id>/roadmap/refresh` | None. Only when the user wants it now; it refreshes daily by itself |
 
 An issue is on the chart only when it has dates (`bar` is not null). If many have none, tell the user and offer to set dates with the call above. Never invent dates; ask for them or take them from the user's own plan.
 
-The chart lists each issue's number and title beside its bar. When every title starts with the same words and a colon, such as `Shop: `, the page leaves them out. The API still returns the whole title, so do not report a difference as an error.
+The chart has one row per group, with a bar and a count such as "2 of 3 done" (only the number of issues when `status` is not in `show`). A click opens the group and lists its issues. Groups in progress start open. When every title starts with the same words and a colon, such as `Shop: `, the page leaves them out. The API still returns the whole title, so do not report a difference as an error.
+
+To split the roadmap into phases, use labels the issues already have in Jira. `POST /api/v1/jira/preview` with the same object as `issues` in step 3 returns each issue's `labels`. Agree with the user on which labels are phases and what to call them, then send them in the order they should appear:
+
+```bash
+curl -sS --variable %DTX_API_KEY --variable %DTX_BASE_URL=https://dashtxtastic.com \
+  --expand-header "Authorization: Bearer {{DTX_API_KEY}}" \
+  -X PATCH -H "Content-Type: application/json" \
+  -d '{"phases":[{"label":"shop-phase-1","name":"Phase 1: Checkout"},{"label":"shop-phase-2","name":"Phase 2: Reports"}]}' \
+  --expand-url "{{DTX_BASE_URL}}/api/v1/projects/<id>/roadmap?path=roadmap.md"
+```
+
+This also groups the chart by phase. It replaces all earlier phases, so to add or rename one, read them with `GET` and send the whole list. An empty list goes back to epics. An issue with two of the labels is in the first one, and issues with none are under "No phase". Everyone who can open the roadmap sees the names, so keep private names out of them. Labels are set in Jira, not here; if none fit, tell the user.
 
 5. Share as in step 6, always with an `accessCode`. Without one, people do not see the Jira part.
 
