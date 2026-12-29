@@ -237,6 +237,10 @@ Number, title, epic, and dates always show. `show` adds `status`, `priority`, `p
 | `PUT /api/v1/projects/<id>/roadmap/dates/<KEY-1>` | `{"start":"2027-03-01","weeks":2}`. `DELETE` goes back to Jira's dates |
 | `POST /api/v1/projects/<id>/roadmap/refresh` | None. Only when the user wants it now; it refreshes daily by itself |
 
+An issue is on the chart only when it has dates (`bar` is not null). If many have none, tell the user and offer to set dates with the call above. Never invent dates; ask for them or take them from the user's own plan.
+
+The chart lists each issue's number and title beside its bar. When every title starts with the same words and a colon, such as `Shop: `, the page leaves them out. The API still returns the whole title, so do not report a difference as an error.
+
 5. Share as in step 6, always with an `accessCode`. Without one, people do not see the Jira part.
 
 Nothing here changes anything in Jira. Issue details (assignee, description, comments) open only on the page, not through the API.
