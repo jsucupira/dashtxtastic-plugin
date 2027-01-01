@@ -24,6 +24,7 @@ Goal: Keep the Dashtxtastic Claude Code plugin and GitHub Actions reliably publi
 - Read layout rules from the live API instead of keeping a second copy.
 - The plugin must confirm the render mode before creating a project, invent no facts, metrics or dates, and share Jira roadmaps only with an access code. Do not write private Jira data into markdown, the registry or committed files.
 - Bump the version in both `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` when the plugin changes. Keep version examples in documentation consistent when a new tag is released.
+- When the architecture changes (plugin skill paths, GitHub Actions, auth, API calls, registry, or share-link flow), update the Mermaid diagram in the README `Architecture` section in the same pull request.
 
 ## Verification
 - Run the verify skill before calling anything done, and show me what it reported, including what it could not check. The verify skill lives in `.agents/skills/verify/` (`SKILL.md` plus its scripts). Keep agent setup tool-agnostic so Claude Code and Cursor can both use it: no `claude` in agent setup paths. If a verify skill ever appears under `.claude/`, move it to `.agents/skills/verify/` in the same PR.

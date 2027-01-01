@@ -10,6 +10,31 @@ Three ways to publish:
 - **GitHub Action.** Publish a markdown file on every push. The share URL stays the same across runs.
 - **Data dashboard datasets.** Author a `data_dashboard` layout once, then push named JSON datasets on a schedule with [`push-datasets`](push-datasets) (see [`examples/refresh-datasets.yml`](examples/refresh-datasets.yml)).
 
+## Architecture
+
+Both the Claude Code skill and the GitHub Actions authenticate with a Developer API key (Bearer token from the environment or a repository secret) and call the Dashtxtastic API. The skill also keeps a local registry so updates reuse the same project and share link.
+
+```mermaid
+flowchart TB
+  Skill["Claude Code skill<br/>skills/dashtxtastic"]
+  Pub["GitHub Action<br/>publish-action"]
+  Push["GitHub Action<br/>push-datasets"]
+  Reg["Registry<br/>.dashtxtastic.json"]
+  Key["Bearer API key<br/>env or GitHub secret"]
+  API["Dashtxtastic API<br/>/api/v1"]
+  Share["Share URL<br/>/s/..."]
+
+  Skill <--> Reg
+  Skill --> Key
+  Pub --> Key
+  Push --> Key
+  Key --> API
+  Skill -->|"render-modes, projects,<br/>files, share-links, datasets"| API
+  Pub -->|"projects, files, share-links"| API
+  Push -->|"datasets"| API
+  API --> Share
+```
+
 ## Before you start
 
 1. Create an account at [dashtxtastic.com](https://dashtxtastic.com).
